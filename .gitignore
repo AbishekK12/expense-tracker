@@ -1,0 +1,25 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Test cache
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+*.env
+
+# IDE settings
+.vscode/
+
+# Frontend dependencies and build
+frontend/node_modules/
+frontend/dist/
+
+# Personal application data
+data/*.json
+expense.json
