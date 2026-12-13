@@ -12,6 +12,7 @@ venv/
 # Environment variables and secrets
 .env
 *.env
+backend/.env
 
 # IDE settings
 .vscode/
