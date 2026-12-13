@@ -6,14 +6,14 @@ import pytest
 from sqlalchemy import Numeric
 from sqlalchemy.pool import NullPool, QueuePool
 
-from backend.api.config import DatabaseSettings
-from backend.api.database import (
+from backend.app.config import DatabaseSettings
+from backend.app.database import (
     _normalize_database_url,
     _redact_secrets,
     create_db_engine,
     create_runtime_db_engine,
 )
-from backend.api.models import Base, Budget, Category, Currency, Profile, Transaction
+from backend.app.models import Base, Budget, Category, Currency, Profile, Transaction
 
 
 def test_orm_metadata_contains_expected_tables_and_decimal_columns():

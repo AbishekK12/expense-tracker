@@ -163,17 +163,18 @@ Migrations are transactional (`BEGIN; ... COMMIT;`). Because `supabase/migration
 
 ---
 
-## 7. Phase 2 Dedicated Database Role Provisioning Requirements
+## 7. Dedicated Application Role (`app_user`) & Runtime Integration
 
-Before connecting FastAPI + SQLAlchemy to Supabase PostgreSQL in Phase 2:
-1. **Create a Restricted Application Role (Never `postgres` or `service_role`)**:
+FastAPI + SQLAlchemy connects to Supabase PostgreSQL using the restricted `app_user` role:
+1. **Restricted Application Role (Never `postgres` or `service_role`)**:
    ```sql
    CREATE ROLE app_user LOGIN PASSWORD '<redacted>' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
    GRANT USAGE ON SCHEMA public TO app_user;
    GRANT authenticated TO app_user;
    ```
-2. **Pooler Configuration**: Connect `app_user` via Supavisor transaction pooling (port `6543`) with driver prepared-statement caching disabled (`statement_cache_size=0` for `asyncpg` or `prepare_threshold=None` for `psycopg`), and consider SQLAlchemy `NullPool` when Supavisor already manages connection pooling.
-3. **Per-Transaction Identity Binding**: Every request transaction executes `set_config('role', 'authenticated', true)` and `set_config('request.jwt.claim.*', ..., true)` inside `session.begin()`.
+2. **Pooler Configuration (`backend/app/database.py`)**: `DB_POOL_MODE=auto` selects `QueuePool` for Supavisor session pooling (port `5432`) and `NullPool` with `prepare_threshold=None` for Supavisor transaction pooling (port `6543`). Runtime connections strictly reject `postgres`, `service_role`, and `supabase_admin`.
+3. **Per-Transaction Identity Binding**: Inside `get_db_session()`, each request opens `session.begin()` and executes `set_config('role', 'authenticated', true)` plus `set_config('request.jwt.claim.*', ..., true)`, guaranteeing automatic reset on `COMMIT` or `ROLLBACK`.
+4. **Backend Repositories (`backend/app/repositories/`)**: Every repository enforces explicit `WHERE user_id = :uid` and `deleted_at IS NULL` predicates alongside PostgreSQL RLS policies and composite ownership foreign keys (`fk_transactions_category_owner`, `fk_budgets_category_owner`).
 
 ---
 

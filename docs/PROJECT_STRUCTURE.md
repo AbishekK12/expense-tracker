@@ -1,7 +1,7 @@
 # PaisaFlow — Project Structure & Architecture Specification
 
-**Status:** Pre-Phase 2 Architectural Baseline  
-**Target Stack:** Vanilla HTML5 / CSS3 / JavaScript · Python FastAPI · Supabase PostgreSQL · SQLAlchemy · `psycopg` · Supabase Auth (JWT) · `pytest`
+**Status:** Phase 2, Phase 3 & Phase 4 Complete (Phase 5 E2E Testing & Deployment Pending)  
+**Target Stack:** Vanilla HTML5 / CSS3 / JavaScript · Python FastAPI · Supabase PostgreSQL · SQLAlchemy 2.x · `psycopg` 3 · Supabase Auth (`PyJWT`) · `pytest`
 
 ---
 
@@ -11,7 +11,7 @@
 
 ### Architectural Transition Summary
 - **Existing State (Phase 1 Complete for Database DDL/RLS)**:
-  - A working single-user prototype exists: FastAPI routes in `backend/api/routes/` read and write local JSON files (`data/*.json`) via `src/`, while legacy CLI tools (`main.py`, `src/main.py`) also operate on local JSON files.
+  - A working single-user prototype exists: FastAPI routes in `backend/app/routes/` read and write local JSON files (`data/*.json`) via `src/`, while legacy CLI tools (`main.py`, `src/main.py`) also operate on local JSON files.
   - A React + TypeScript + Vite prototype currently exists inside `frontend/`.
   - The production-grade **Supabase PostgreSQL** schema (`currencies`, `profiles`, `categories`, `transactions`, `budgets`), constraints, triggers, Row Level Security (RLS) policies, and least-privilege `authenticated` grants are deployed and verified on the dev database (`supabase/migrations/20261213000001` through `000003`).
 - **Target State (Phases 2–5)**:
@@ -116,19 +116,17 @@ expense-tracker-main/
 └── requirements.txt
 ```
 
-### Existing Implementation vs. Future Plans
-- **Implemented & Verified**:
+### Existing Implementation vs. Remaining Work
+- **Implemented & Active (Backend Phase 1–3)**:
   - `supabase/migrations/` (`000001`, `000002`, `000003`): PostgreSQL schema, triggers, RLS policies, and least-privilege `authenticated` grants.
-  - `backend/api/database.py`: Basic SQLAlchemy `psycopg` engine creation and `SELECT 1` connection smoke check (`verify_database_connection()`).
-  - `backend/api/routes/` & `schemas/`: JSON-backed REST API endpoints for expenses, income, categories, budgets, dashboard, analytics, and reports.
-  - `src/` & `tracker/` & `main.py`: Local JSON persistence and CLI applications.
-  - `frontend/`: Existing React + TypeScript + Vite UI prototype implementing all 7 workspace views, modals, charts, search, and CSV export.
-- **Not Yet Implemented (Planned in Phases 2–5)**:
-  - Restricted `app_user` PostgreSQL role and transaction-local RLS session binding.
-  - FastAPI JWT authentication (`backend/api/auth.py`).
-  - SQLAlchemy ORM models, repository layer, and `Decimal`-based service layer.
-  - Migration of `frontend/` from the current React/TS/Vite prototype to Vanilla HTML5, CSS3, and JavaScript (scheduled for Phase 4).
-  - Auth, RLS isolation, and pooled-connection reuse integration tests.
+  - `backend/app/config.py`, `auth.py`, `database.py`, `exceptions.py`, `main.py`: Configuration, Supabase JWT verification, restricted `app_user` engine/pooling, transaction-local `set_config` RLS binding, and sanitized error handling.
+  - `backend/app/models/`: SQLAlchemy 2.x ORM models (`Currency`, `Profile`, `Category`, `Transaction`, `Budget`).
+  - `backend/app/repositories/`: SQLAlchemy repositories with explicit `user_id` ownership and `deleted_at IS NULL` filters plus SQLSTATE mapping.
+  - `backend/app/services/` & `schemas/` & `routes/`: Full `Decimal`-precision business logic and authenticated REST endpoints for `/api/expenses`, `/api/income`, `/api/categories`, `/api/budgets`, `/api/dashboard/summary`, `/api/analytics/*`, `/api/reports`, `/api/reports/export`, and `/api/currencies`.
+  - `backend/src/` & `tracker/` & `main.py`: Local JSON persistence and CLI applications preserved intact.
+- **Remaining Work (Phases 4–5)**:
+  - Migration of `frontend/` from the current React/TS/Vite prototype to Vanilla HTML5, CSS3, and JavaScript with Supabase Auth integration (Phase 4).
+  - End-to-end Playwright UI tests and live multi-user DB write integration runs where `TEST_ADMIN_DATABASE_URL` is provisioned (Phase 5).
 
 ---
 
@@ -187,6 +185,7 @@ PaisaFlow/
 │   │   │   ├── __init__.py
 │   │   │   ├── budget_repo.py
 │   │   │   ├── category_repo.py
+│   │   │   ├── common.py
 │   │   │   ├── currency_repo.py
 │   │   │   ├── profile_repo.py
 │   │   │   └── transaction_repo.py
@@ -201,32 +200,36 @@ PaisaFlow/
 │   │   │   ├── __init__.py
 │   │   │   ├── budget.py
 │   │   │   ├── category.py
+│   │   │   ├── common.py
 │   │   │   ├── expense.py
-│   │   │   └── income.py
+│   │   │   ├── income.py
+│   │   │   └── insights.py
 │   │   ├── services/
 │   │   │   ├── __init__.py
 │   │   │   ├── budget_service.py
 │   │   │   ├── category_service.py
+│   │   │   ├── common.py
 │   │   │   ├── expense_service.py
 │   │   │   ├── income_service.py
-│   │   │   └── insights_service.py
+│   │   │   ├── insights_service.py
+│   │   │   └── transaction_base.py
 │   │   ├── __init__.py
 │   │   ├── auth.py
 │   │   ├── config.py
 │   │   ├── database.py
+│   │   ├── exceptions.py
 │   │   └── main.py
+│   ├── src/
+│   │   ├── __init__.py
+│   │   ├── expense.py
+│   │   ├── income.py
+│   │   ├── income_storage.py
+│   │   ├── json_store.py
+│   │   ├── main.py
+│   │   ├── storage.py
+│   │   └── utils.py
 │   ├── __init__.py
 │   └── .env.example
-│
-├── src/
-│   ├── __init__.py
-│   ├── expense.py
-│   ├── income.py
-│   ├── income_storage.py
-│   ├── json_store.py
-│   ├── main.py
-│   ├── storage.py
-│   └── utils.py
 │
 ├── tracker/
 │   ├── __init__.py
@@ -257,6 +260,7 @@ PaisaFlow/
 │
 ├── docs/
 │   ├── PROJECT_STRUCTURE.md
+│   ├── api-usage.md
 │   ├── architecture.md
 │   ├── data-dictionary.md
 │   ├── database-design.md
@@ -269,7 +273,7 @@ PaisaFlow/
 └── requirements.txt
 ```
 
-> **Note on existing files**: Local `.env` and `backend/.env` remain untracked (gitignored) at runtime and are intentionally omitted from versioned source trees. `src/`, `tracker/`, and `main.py` are retained to preserve existing CLI functionality and unit tests.
+> **Note on existing files**: Local `.env` and `backend/.env` remain untracked (gitignored) at runtime and are intentionally omitted from versioned source trees. `backend/src/`, `tracker/`, and `main.py` are retained to preserve existing CLI functionality and unit tests.
 
 ---
 
@@ -287,15 +291,15 @@ PaisaFlow/
 ### Backend (`backend/`)
 | Path | Status | Responsibility & Code Type | Communicates With |
 |---|---|---|---|
-| `backend/api/main.py` | Existing (to be modified) | FastAPI app initialization, `lifespan` engine startup/shutdown, CORS, global exception handlers, router registration, `/api/health`, `/api/config`. | `routes/`, `database.py`, `config.py` |
-| `backend/api/config.py` | Existing (to be modified) | Environment loader and typed settings for DB URL, pool mode/size, Supabase URL/JWKS/issuer/audience, currency defaults. | `backend/.env`, `database.py`, `auth.py` |
-| `backend/api/database.py` | Existing (to be modified) | SQLAlchemy `Engine` (enforcing `sslmode=require` and non-privileged role checks), `sessionmaker`, transaction-local `set_config` RLS binding, `get_db_session()`. | `config.py`, `auth.py`, Supabase PostgreSQL |
-| `backend/api/auth.py` | Planned | Bearer token extraction, Supabase JWT signature & claim verification (`exp`, `aud`, `iss`, `role`, UUID `sub`), `AuthenticatedUser` dependency (`get_current_user`). | `config.py`, `routes/`, `database.py` |
-| `backend/api/routes/*.py` | Existing (to be modified) | Thin HTTP controllers (`expenses`, `income`, `categories`, `budgets`, `insights`) parsing inputs, enforcing auth dependency, calling services, returning schemas. | `auth.py`, `database.py`, `schemas/`, `services/` |
-| `backend/api/schemas/*.py` | Existing (to be modified) | Pydantic v2 request/response DTOs and input validation (`Decimal` support, date/month patterns, hex color, non-empty strings). | `routes/`, `services/` |
-| `backend/api/services/*.py` | Planned | Business logic: `Decimal` calculations quantized to `currency.minor_unit`, budget spent/remaining computation, analytics aggregations, category auto-resolution rules. | `routes/`, `repositories/`, `models/`, `schemas/` |
-| `backend/api/repositories/*.py` | Planned | Pure SQLAlchemy data-access queries against PostgreSQL with explicit `WHERE user_id = :uid` and `deleted_at IS NULL` filters; SQLSTATE error mapping. | `services/`, `models/`, PostgreSQL |
-| `backend/api/models/*.py` | Planned | SQLAlchemy 2.0 ORM definitions (`Currency`, `Profile`, `Category`, `Transaction`, `Budget`) matching Phase 1 DDL exactly. | `repositories/`, `database.py` |
+| `backend/app/main.py` | Existing (to be modified) | FastAPI app initialization, `lifespan` engine startup/shutdown, CORS, global exception handlers, router registration, `/api/health`, `/api/config`. | `routes/`, `database.py`, `config.py` |
+| `backend/app/config.py` | Existing (to be modified) | Environment loader and typed settings for DB URL, pool mode/size, Supabase URL/JWKS/issuer/audience, currency defaults. | `backend/.env`, `database.py`, `auth.py` |
+| `backend/app/database.py` | Existing (to be modified) | SQLAlchemy `Engine` (enforcing `sslmode=require` and non-privileged role checks), `sessionmaker`, transaction-local `set_config` RLS binding, `get_db_session()`. | `config.py`, `auth.py`, Supabase PostgreSQL |
+| `backend/app/auth.py` | Planned | Bearer token extraction, Supabase JWT signature & claim verification (`exp`, `aud`, `iss`, `role`, UUID `sub`), `AuthenticatedUser` dependency (`get_current_user`). | `config.py`, `routes/`, `database.py` |
+| `backend/app/routes/*.py` | Existing (to be modified) | Thin HTTP controllers (`expenses`, `income`, `categories`, `budgets`, `insights`) parsing inputs, enforcing auth dependency, calling services, returning schemas. | `auth.py`, `database.py`, `schemas/`, `services/` |
+| `backend/app/schemas/*.py` | Existing (to be modified) | Pydantic v2 request/response DTOs and input validation (`Decimal` support, date/month patterns, hex color, non-empty strings). | `routes/`, `services/` |
+| `backend/app/services/*.py` | Planned | Business logic: `Decimal` calculations quantized to `currency.minor_unit`, budget spent/remaining computation, analytics aggregations, category auto-resolution rules. | `routes/`, `repositories/`, `models/`, `schemas/` |
+| `backend/app/repositories/*.py` | Planned | Pure SQLAlchemy data-access queries against PostgreSQL with explicit `WHERE user_id = :uid` and `deleted_at IS NULL` filters; SQLSTATE error mapping. | `services/`, `models/`, PostgreSQL |
+| `backend/app/models/*.py` | Planned | SQLAlchemy 2.0 ORM definitions (`Currency`, `Profile`, `Category`, `Transaction`, `Budget`) matching Phase 1 DDL exactly. | `repositories/`, `database.py` |
 | `backend/.env.example` | Existing (to be modified) | Placeholder environment template for `app_user` `DATABASE_URL`, pooler settings, and Supabase JWT config. | Developers |
 
 ### Frontend (`frontend/`)
@@ -320,8 +324,8 @@ PaisaFlow/
 |---|---|---|---|
 | `supabase/migrations/*.sql` | Existing (retained, locked) | Phase 1 versioned DDL, RLS policies, auth triggers, and grant revocations. | Supabase PostgreSQL |
 | `supabase/seed.sql` | Existing (retained) | Development-only synthetic user, categories, transactions, and budgets. | Dev PostgreSQL |
-| `src/` & `tracker/` | Existing (retained) | Legacy JSON storage and CLI modules; preserved intact for CLI compatibility and existing unit tests. | `main.py`, `tests/unit/` |
-| `tests/` | Existing (to be reorganized/expanded) | `unit/` (pure Python/schema/auth unit tests), `integration/` (API + PostgreSQL + RLS tests), and shared fixtures (`conftest.py`). | `backend/`, `src/`, `tracker/` |
+| `backend/src/` & `tracker/` | Existing (retained) | Legacy JSON storage and CLI modules; preserved intact for CLI compatibility and existing unit tests. | `main.py`, `tests/unit/` |
+| `tests/` | Existing (to be reorganized/expanded) | `unit/` (pure Python/schema/auth unit tests), `integration/` (API + PostgreSQL + RLS tests), and shared fixtures (`conftest.py`). | `backend/`, `tracker/` |
 | `docs/` | Existing (retained + `PROJECT_STRUCTURE.md`) | Architecture, database design, data dictionary, migration report, and this structure specification. | Engineering team |
 
 ---
@@ -370,26 +374,26 @@ PaisaFlow/
 Frontend (Bearer JWT)
    │
    ▼
-FastAPI Route (backend/api/routes/*.py)
+FastAPI Route (backend/app/routes/*.py)
    │  - Parses query/path/body via Pydantic schemas
    │  - Invokes Depends(get_current_user) & Depends(get_db_session)
    ▼
-Authentication (backend/api/auth.py)
+Authentication (backend/app/auth.py)
    │  - Verifies Supabase JWT signature (JWKS / configured secret)
    │  - Validates exp, aud="authenticated", iss, role="authenticated", UUID sub
    │  - Produces server-derived AuthenticatedUser(id=UUID)
    ▼
-Database Session & RLS Binding (backend/api/database.py)
+Database Session & RLS Binding (backend/app/database.py)
    │  - Acquires pooled connection as restricted `app_user`
    │  - Starts explicit transaction (`session.begin()`)
    │  - Executes `set_config('role', 'authenticated', true)`
    │    and `set_config('request.jwt.claim.*', ..., true)`
    ▼
-Service Layer (backend/api/services/*.py)
+Service Layer (backend/app/services/*.py)
    │  - Enforces business rules & Decimal minor-unit quantization
    │  - Maps domain records to API contracts
    ▼
-Repository Layer (backend/api/repositories/*.py)
+Repository Layer (backend/app/repositories/*.py)
    │  - Executes SQLAlchemy ORM queries with explicit `WHERE user_id = :uid`
    │    and `deleted_at IS NULL` filters
    ▼
@@ -481,7 +485,7 @@ All tests use **synthetic users and synthetic financial data only**—never real
 
 | Category | Location | Purpose |
 |---|---|---|
-| **Unit Tests** | `tests/unit/` | Fast, offline tests for `src/` and `tracker/` models/storage (`test_expense.py`, `test_income.py`, `test_storage.py`, `test_validation.py`, `test_calculate_total.py`, `test_category_summary.py`), plus planned JWT parser tests (`test_auth_jwt.py`) and `Decimal` / Pydantic schema validation (`test_schemas_and_decimal.py`). |
+| **Unit Tests** | `tests/unit/` | Fast, offline tests for `backend/src/` and `tracker/` models/storage (`test_expense.py`, `test_income.py`, `test_storage.py`, `test_validation.py`, `test_calculate_total.py`, `test_category_summary.py`), plus planned JWT parser tests (`test_auth_jwt.py`) and `Decimal` / Pydantic schema validation (`test_schemas_and_decimal.py`). |
 | **API Tests** | `tests/integration/test_api_resources.py` | FastAPI `TestClient` tests verifying endpoint status codes (`200`, `201`, `204`, `400`, `401`, `404`, `409`, `422`), search/filter/pagination, budget spend math, and backward-compatible JSON shapes. |
 | **Database Integration Tests** | `tests/integration/test_db_connection.py` | Verifies PostgreSQL connectivity, `app_user` role guard (rejecting `postgres`/`service_role` in app config), DB CHECK constraints, currency minor units, and category triggers. |
 | **Authentication & RLS Isolation Tests** | `tests/unit/test_auth_jwt.py`, `tests/integration/test_rls_isolation.py` | Tests valid/expired/tampered/wrong-`aud`/wrong-`iss`/missing/`service_role` JWTs; User A vs User B endpoint isolation; `anon` & raw `app_user` denial; `pool_size=1` connection reuse without identity leakage; transaction rollback safety; `app_user` `NOBYPASSRLS` verification. |
@@ -511,11 +515,11 @@ All tests use **synthetic users and synthetic financial data only**—never real
 
 | Phase | Scope | Status |
 |---|---|---|
-| **Phase 1: Database Foundation & Security** | Schema design (`000001`), RLS policies & `auth.users` sync triggers (`000002`), least-privilege `authenticated` grants (`000003`), data dictionary, database design & migration execution report. *(Note: `seed.sql` and live multi-user RLS tests execute alongside Phase 2 verification.)* | **Completed & Verified** |
-| **Phase 2: Backend Foundation, Auth & DB Integration** | Provision restricted `app_user` role; add `PyJWT[crypto]`; implement `auth.py`, SQLAlchemy `Engine`/`Session` lifespan, `set_config(..., true)` RLS context binding, ORM models, and auth/RLS/pool-reuse tests. | **Planned (Next)** |
-| **Phase 3: Backend APIs & Business Logic** | Implement repositories and `Decimal` services; migrate `/api/expenses`, `/api/income`, `/api/categories`, `/api/budgets`, `/api/dashboard/summary`, `/api/analytics/*`, and `/api/reports` from JSON files to PostgreSQL; add optional JSON-to-PostgreSQL data migration tool. | **Planned** |
-| **Phase 4: Frontend Implementation & API Integration** | Transition `frontend/` to Vanilla HTML5/CSS3/ES6+ JavaScript preserving all existing views/styles/responsive design; integrate Supabase Auth login/signup and authenticated Bearer API calls. | **Planned** |
-| **Phase 5: End-to-End Testing, Security Validation & Deployment** | Full `pytest` + Playwright E2E suite, security/RLS audit, production pooler tuning (Transaction Pooler `6543` if multi-worker), and deployment checklist. | **Planned** |
+| **Phase 1: Database Foundation & Security** | Schema design (`000001`), RLS policies & `auth.users` sync triggers (`000002`), least-privilege `authenticated` grants (`000003`), data dictionary, database design & migration execution report. | **Completed & Verified** |
+| **Phase 2: Backend Foundation, Auth & DB Integration** | Restricted `app_user` role, `PyJWT[crypto]`, `auth.py`, SQLAlchemy `Engine`/`Session` lifespan, `set_config(..., true)` RLS context binding, ORM models, and auth/pool-reuse tests. | **Completed** |
+| **Phase 3: Backend APIs & Business Logic** | Repositories, `Decimal` services, PostgreSQL-backed `/api/expenses`, `/api/income`, `/api/categories`, `/api/budgets`, `/api/dashboard/summary`, `/api/analytics/*`, `/api/reports`, `/api/reports/export`, `/api/currencies`, and full test suite. | **Completed** |
+| **Phase 4: Frontend Implementation & API Integration** | Transition `frontend/` to Vanilla HTML5/CSS3/ES6+ JavaScript preserving all existing views/styles/responsive design; integrate Supabase Auth login/signup/recovery and authenticated Bearer API calls across Dashboard, Transactions, Expenses, Income, Categories, Budgets, Analytics, Reports (CSV), and Settings. | **Completed** |
+| **Phase 5: End-to-End Testing, Security Validation & Deployment** | Full `pytest` + Playwright E2E suite, security/RLS audit, production pooler tuning (`6543` if multi-worker), and deployment checklist. | **Planned** |
 
 ---
 
@@ -543,4 +547,4 @@ Phase 2–4 upgrades must retain **100% feature parity** with the existing appli
 - **Analytics (`/api/analytics/monthly`, `/api/analytics/categories`)**: 12-month cash-flow breakdown for a selected year and category spending breakdown for a selected month.
 - **Reports & CSV Export (`/api/reports`)**: Date-range financial summary and client-side CSV export (`paisaflow-report.csv`).
 - **Responsive UI**: Desktop fixed sidebar, tablet 2-column grid, and mobile slide-out drawer with scrim and touch-friendly controls.
-- **Legacy CLI Tools (`main.py`, `src/main.py`)**: Keep existing CLI scripts and their JSON unit tests working without breaking changes.
+- **Legacy CLI Tools (`main.py`, `backend/src/main.py`)**: Keep existing CLI scripts and their JSON unit tests working without breaking changes.

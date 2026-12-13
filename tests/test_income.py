@@ -1,7 +1,7 @@
 import pytest
 
-from src.income import Income
-from src.income_storage import load_income, save_income
+from backend.src.income import Income
+from backend.src.income_storage import load_income, save_income
 
 
 def make_income(description="Salary", amount=25000, source="Job", income_date="2026-11-01"):

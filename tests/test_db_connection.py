@@ -2,8 +2,8 @@
 
 import pytest
 
-from backend.api.config import DatabaseSettings, get_database_url
-from backend.api.database import create_runtime_db_engine, verify_database_connection
+from backend.app.config import DatabaseSettings, get_database_url
+from backend.app.database import create_runtime_db_engine, verify_database_connection
 
 
 def test_postgresql_session_pooler_select_one() -> None:

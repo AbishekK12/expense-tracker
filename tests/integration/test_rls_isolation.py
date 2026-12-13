@@ -16,16 +16,16 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from backend.api.auth import get_auth_settings_dep
-from backend.api.config import AuthSettings, DatabaseSettings, get_database_url
-from backend.api.database import (
+from backend.app.auth import get_auth_settings_dep
+from backend.app.config import AuthSettings, DatabaseSettings, get_database_url
+from backend.app.database import (
     _normalize_database_url,
     create_db_engine,
     create_runtime_db_engine,
     create_session_factory,
 )
-from backend.api.main import app
-from backend.api.models import Category, Profile, Transaction
+from backend.app.main import app
+from backend.app.models import Category, Profile, Transaction
 from tests.conftest import (
     SYNTHETIC_HS256_SECRET,
     SYNTHETIC_ISSUER,
@@ -127,6 +127,87 @@ def test_app_user_cannot_bypass_rls_or_escalate(app_user_engine):
         with pytest.raises(ProgrammingError):
             conn.execute(text("SET ROLE service_role"))
         conn.rollback()
+
+
+def test_live_pool_reuse_auth_uid_and_currencies_without_admin(app_user_engine):
+    """Verify live pool_size=1 connection reuse, JWT auth, and RLS role reset without admin seed."""
+    app.state.db_engine = app_user_engine
+    app.state.session_factory = create_session_factory(app_user_engine)
+    app.dependency_overrides[get_auth_settings_dep] = lambda: AuthSettings(
+        jwks_url=None,
+        jwt_issuer=SYNTHETIC_ISSUER,
+        jwt_audience="authenticated",
+        jwt_secret=SYNTHETIC_HS256_SECRET,
+    )
+
+    token_a = build_synthetic_jwt(
+        key=SYNTHETIC_HS256_SECRET,
+        algorithm="HS256",
+        sub=str(SYNTHETIC_USER_A_ID),
+        email=SYNTHETIC_USER_A_EMAIL,
+    )
+    token_b = build_synthetic_jwt(
+        key=SYNTHETIC_HS256_SECRET,
+        algorithm="HS256",
+        sub=str(SYNTHETIC_USER_B_ID),
+        email=SYNTHETIC_USER_B_EMAIL,
+    )
+
+    try:
+        client = TestClient(app)
+
+        resp_a = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_a}"})
+        assert resp_a.status_code == 200
+        assert resp_a.json()["db_auth_uid"] == str(SYNTHETIC_USER_A_ID)
+
+        resp_b = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_b}"})
+        assert resp_b.status_code == 200
+        assert resp_b.json()["db_auth_uid"] == str(SYNTHETIC_USER_B_ID)
+
+        curr_resp = client.get("/api/currencies", headers={"Authorization": f"Bearer {token_a}"})
+        assert curr_resp.status_code == 200
+        assert curr_resp.json()["total"] >= 150
+
+        # Confirm rollback leaves pooled connection reset to app_user with no leaked sub
+        factory = app.state.session_factory
+        with pytest.raises(IntegrityError):
+            with factory() as s_err:
+                with s_err.begin():
+                    s_err.execute(
+                        text(
+                            """
+                            SELECT set_config('role', 'authenticated', true),
+                                   set_config('request.jwt.claim.sub', :sub, true),
+                                   set_config('request.jwt.claim.role', 'authenticated', true)
+                            """
+                        ),
+                        {"sub": str(SYNTHETIC_USER_A_ID)},
+                    )
+                    s_err.add(
+                        Transaction(
+                            user_id=SYNTHETIC_USER_A_ID,
+                            transaction_type="expense",
+                            description="Invalid Currency",
+                            category_name="Misc",
+                            amount=Decimal("10.00"),
+                            currency="XXX",
+                            transaction_date=date(2026, 12, 13),
+                        )
+                    )
+
+        with factory() as s_after:
+            with s_after.begin():
+                assert s_after.execute(text("SELECT current_user")).scalar_one() == "app_user"
+                assert (
+                    s_after.execute(
+                        text("SELECT nullif(current_setting('request.jwt.claim.sub', true), '')")
+                    ).scalar_one_or_none()
+                    is None
+                )
+    finally:
+        app.dependency_overrides.clear()
+        app.state.session_factory = None
+        app.state.db_engine = None
 
 
 def test_pooled_connection_reuse_and_user_isolation(app_user_engine, seeded_synthetic_users):

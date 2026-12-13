@@ -2,13 +2,13 @@
 
 ## 1. Current State vs. Target Architecture
 
-- **Current State (Preserved in Phase 1)**:
-  - FastAPI routes in [backend/api/routes/](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/backend/api/routes/expenses.py) persist records in local JSON files (`data/*.json`) via [src/storage.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/src/storage.py), [src/income_storage.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/src/income_storage.py), and [src/json_store.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/src/json_store.py).
-  - Legacy CLIs ([main.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/main.py) and [src/main.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/src/main.py)) remain intact.
-- **Target Architecture (Phase 2+)**:
-  - Layered FastAPI backend separating `routes -> services -> repositories -> models -> schemas`.
-  - Supabase Auth for identity; Supabase PostgreSQL + SQLAlchemy for multi-user persistence.
-  - All financial calculations in Python services use `decimal.Decimal` quantized to the currency's ISO 4217 minor unit (`0`, `2`, or `3`), eliminating floating-point drift.
+- **Implemented Backend Architecture (Phase 2 + Phase 3)**:
+  - Layered FastAPI backend under `backend/app/` separating `routes -> services -> repositories -> models -> schemas`.
+  - Supabase Auth JWT verification (`backend/app/auth.py`) and restricted `app_user` PostgreSQL connectivity (`backend/app/database.py`) with transaction-local RLS context (`set_config(..., true)`).
+  - All financial calculations in Python services use `decimal.Decimal` quantized to the currency's ISO 4217 minor unit (`0`, `2`, or `3`), eliminating floating-point drift and never combining distinct currencies into single totals.
+  - Legacy CLIs ([main.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/main.py), [backend/src/main.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/backend/src/main.py)) and JSON persistence helpers ([backend/src/storage.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/backend/src/storage.py), [backend/src/income_storage.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/backend/src/income_storage.py), [backend/src/json_store.py](file:///d:/Downloads/expense-tracker-main/expense-tracker-main/backend/src/json_store.py)) remain intact for CLI and regression compatibility.
+- **Pending Frontend Migration (Phase 4)**:
+  - `frontend/` remains the Phase 1 prototype until Phase 4 Vanilla HTML/CSS/JS + Supabase Auth client integration begins.
 
 ---
 
@@ -18,9 +18,9 @@
 |---|---|---|
 | `/api/expenses` | `transactions` (`transaction_type = 'expense'`, `deleted_at IS NULL`) | `category` ↔ `category_name`, `expense_date` ↔ `transaction_date` |
 | `/api/income` | `transactions` (`transaction_type = 'income'`, `deleted_at IS NULL`) | `source` ↔ `category_name`, `income_date` ↔ `transaction_date` |
-| `/api/categories` | `categories` (`is_archived = FALSE` by default) | Returns `kind IN (requested_kind, 'both')` |
-| `/api/budgets` | `budgets` (`deleted_at IS NULL`) | `month` (`YYYY-MM`) ↔ `budget_month` (`YYYY-MM-01`); `spent` computed with `Decimal` over active expenses matching `(user_id, category, month, currency)` |
-| `/api/dashboard/summary`, `/api/analytics/*`, `/api/reports` | `transactions` (`deleted_at IS NULL`) | Single-table indexed aggregations scoped to `user_id` and `currency` |
+| `/api/categories` | `categories` (`is_archived = FALSE` by default) | Returns `kind IN (requested_kind, 'both')`; `DELETE` archives by default (`?permanent=true` hard-deletes) |
+| `/api/budgets` | `budgets` (`deleted_at IS NULL`) | `month` (`YYYY-MM`) ↔ `budget_month` (`YYYY-MM-01`); `spent`, `remaining`, `overspent`, `utilization_percent` computed with `Decimal` over active expenses matching `(user_id, category, month, currency)` |
+| `/api/dashboard/summary`, `/api/analytics/*`, `/api/reports`, `/api/reports/export` | `transactions` (`deleted_at IS NULL`) | Single-table indexed aggregations scoped to `user_id` and a single currency (plus separate per-currency `currency_summaries`) |
 
 ---
 

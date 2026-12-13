@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from src.expense import Expense
-from src.storage import load_expenses, save_expenses
+from backend.src.expense import Expense
+from backend.src.storage import load_expenses, save_expenses
 
 
 def make_expense(

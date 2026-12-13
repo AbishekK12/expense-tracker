@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 import jwt
 import pytest
 
-from backend.api.config import AuthSettings
+from backend.app.config import AuthSettings
 
 SYNTHETIC_USER_A_ID = UUID("00000000-0000-4000-8000-000000000101")
 SYNTHETIC_USER_B_ID = UUID("00000000-0000-4000-8000-000000000102")

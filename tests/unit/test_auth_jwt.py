@@ -7,10 +7,10 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-import backend.api.auth as auth_module
-from backend.api.auth import AuthenticatedUser, get_auth_settings_dep, verify_supabase_jwt
-from backend.api.config import AuthSettings, DatabaseSettings
-from backend.api.main import app
+import backend.app.auth as auth_module
+from backend.app.auth import AuthenticatedUser, get_auth_settings_dep, verify_supabase_jwt
+from backend.app.config import AuthSettings, DatabaseSettings
+from backend.app.main import app
 from tests.conftest import (
     SYNTHETIC_HS256_SECRET,
     SYNTHETIC_ISSUER,
