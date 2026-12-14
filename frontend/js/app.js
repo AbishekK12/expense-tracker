@@ -8,6 +8,7 @@ import { api, setUnauthorizedHandler } from './api.js'
 import { initAuth, resetAuthClient, signOut } from './auth.js'
 import { isSupabaseConfigured } from './config.js'
 import { el } from './formatters.js'
+import { initPwa } from './pwa.js'
 import {
   getState,
   parsePageFromHash,
@@ -402,3 +403,4 @@ window.addEventListener('hashchange', () => {
 
 subscribe(renderChrome)
 bootstrapAuth()
+initPwa()
