@@ -1,4 +1,4 @@
-/* Responsive Breakpoints */
+/* Responsive Breakpoints & Mobile PWA Usability */
 @media (max-width: 1100px) {
   .sidebar {
     width: 228px;
@@ -37,12 +37,17 @@
   .auth-mobile-brand {
     display: flex;
   }
+
+  .auth-form-pane {
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 700px) {
   .sidebar {
     transform: translateX(-100%);
-    width: 272px;
+    width: min(82vw, 280px);
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
     z-index: 40;
     box-shadow: var(--shadow-lg);
   }
@@ -61,15 +66,51 @@
 
   .mobile-close {
     display: inline-grid;
+    width: 42px;
+    height: 42px;
+  }
+
+  .menu-button,
+  .icon-button {
+    width: 42px;
+    height: 42px;
   }
 
   .menu-button {
     display: inline-grid;
   }
 
+  .nav-item {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .primary-button,
+  .secondary-button,
+  .danger-button,
+  .logout-button {
+    min-height: 44px;
+  }
+
+  .row-actions button {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 8px;
+  }
+
+  .segmented {
+    width: 100%;
+  }
+
+  .segmented button {
+    flex: 1;
+    min-height: 38px;
+    padding: 7px 10px;
+  }
+
   .main-content {
     margin-left: 0;
-    padding: 0 14px 36px;
+    padding: env(safe-area-inset-top, 0px) 14px calc(36px + env(safe-area-inset-bottom, 0px));
   }
 
   .topbar {
@@ -86,11 +127,32 @@
   .top-actions {
     width: 100%;
     justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .top-actions .primary-button {
+    flex: 1 1 auto;
   }
 
   .control-pill {
-    flex: 1 1 130px;
+    flex: 1 1 calc(50% - 4px);
+    min-height: 42px;
     justify-content: space-between;
+  }
+
+  .field input,
+  .field select,
+  .field textarea,
+  .filter-control,
+  .search-input-wrap input,
+  .control-pill input,
+  .control-pill select {
+    font-size: 16px;
+  }
+
+  .filter-control,
+  .search-input-wrap {
+    min-height: 42px;
   }
 
   .metrics-grid,
@@ -106,6 +168,18 @@
     padding: 16px;
   }
 
+  .welcome-row {
+    padding: 16px;
+  }
+
+  .panel-actions {
+    width: 100%;
+  }
+
+  .chart-box {
+    min-height: 190px;
+  }
+
   .auth-card {
     padding: 24px 20px;
   }
@@ -118,7 +192,25 @@
     flex: 1 1 100%;
   }
 
+  .pagination-bar {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .modal-backdrop {
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+
   .modal {
     padding: 18px;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .modal-actions button {
+    flex: 1 1 auto;
   }
 }
